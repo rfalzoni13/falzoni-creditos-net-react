@@ -1,0 +1,275 @@
+import React from 'react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { server } from '../mocks/server'
+import Home from '@/app/page'
+import '../types/jest-dom'
+
+// Setup do MSW
+beforeAll(() => server.listen())
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
+
+// Mock das variáveis de ambiente
+process.env.NEXT_PUBLIC_API_URL = 'http://localhost:3000/api'
+
+describe('Home Page E2E Tests', () => {
+  describe('fluxo completo de busca por NFSe', () => {
+    it('deve realizar busca, exibir resultados e permitir navegação de volta', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      // Verificar estado inicial
+      expect(screen.getByLabelText('Tipo de Busca')).toBeInTheDocument()
+      expect(screen.getByLabelText('Valor da Busca')).toBeInTheDocument()
+
+      // Preencher formulário
+      const selectElement = screen.getByLabelText('Tipo de Busca')
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número de NFSe'))
+
+      const inputElement = screen.getByLabelText('Valor da Busca')
+      await user.type(inputElement, '789012')
+
+      // Submeter formulário
+      const searchButton = screen.getByRole('button', { name: 'Pesquisar' })
+      expect(searchButton).toBeEnabled()
+      await user.click(searchButton)
+
+      // Verificar que a lista de créditos é exibida
+      await waitFor(() => {
+        expect(screen.getByText('Lista de Créditos')).toBeInTheDocument()
+      })
+
+      // Verificar que os dados estão sendo exibidos
+      expect(screen.getByText('123456')).toBeInTheDocument() // numeroCredito
+      expect(screen.getByText('234567')).toBeInTheDocument() // segundo crédito
+      expect(screen.getByText('345678')).toBeInTheDocument() // terceiro crédito
+
+      // Voltar ao formulário
+      const backButton = screen.getByRole('button', { name: 'Voltar' })
+      await user.click(backButton)
+
+      // Verificar que voltou ao formulário
+      expect(screen.getByLabelText('Tipo de Busca')).toBeInTheDocument()
+      expect(screen.queryByText('Lista de Créditos')).not.toBeInTheDocument()
+    })
+
+    it('deve exibir dialog de erro quando não há resultados', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      // Preencher formulário com valor que retorna array vazio
+      const selectElement = screen.getByLabelText('Tipo de Busca')
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número de NFSe'))
+
+      const inputElement = screen.getByLabelText('Valor da Busca')
+      await user.type(inputElement, 'empty')
+
+      const searchButton = screen.getByRole('button', { name: 'Pesquisar' })
+      await user.click(searchButton)
+
+      // Aguardar o timeout do setTimeout e verificar o dialog
+      await waitFor(() => {
+        expect(screen.getByText('Ocorreu um erro')).toBeInTheDocument()
+      }, { timeout: 2000 })
+
+      expect(screen.getByText('Mensagem exibida para teste para verificação de erro')).toBeInTheDocument()
+    })
+  })
+
+  describe('fluxo completo de busca por número do crédito', () => {
+    it('deve realizar busca, exibir detalhes e permitir navegação de volta', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      // Preencher formulário
+      const selectElement = screen.getByLabelText('Tipo de Busca')
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número do Crédito'))
+
+      const inputElement = screen.getByLabelText('Valor da Busca')
+      await user.type(inputElement, '123456')
+
+      // Submeter formulário
+      const searchButton = screen.getByRole('button', { name: 'Pesquisar' })
+      await user.click(searchButton)
+
+      // Verificar que os detalhes do crédito são exibidos
+      await waitFor(() => {
+        expect(screen.getByText('Detalhes do Crédito')).toBeInTheDocument()
+      })
+
+      // Verificar informações específicas do crédito
+      expect(screen.getByText('Número do Crédito: 123456')).toBeInTheDocument()
+      expect(screen.getByText('789012')).toBeInTheDocument() // numeroNfse
+      expect(screen.getByText('ISSQN')).toBeInTheDocument() // tipoCredito
+
+      // Verificar formatação
+      expect(screen.getByText('SIM')).toBeInTheDocument() // simplesNacional
+      expect(screen.getByText('15/01/2024')).toBeInTheDocument() // data formatada
+
+      // Voltar ao formulário
+      const backButton = screen.getByRole('button', { name: 'Voltar' })
+      await user.click(backButton)
+
+      // Verificar que voltou ao formulário
+      expect(screen.getByLabelText('Tipo de Busca')).toBeInTheDocument()
+      expect(screen.queryByText('Detalhes do Crédito')).not.toBeInTheDocument()
+    })
+
+    it('deve exibir dialog de erro quando crédito não é encontrado', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      // Preencher formulário com valor que retorna null
+      const selectElement = screen.getByLabelText('Tipo de Busca')
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número do Crédito'))
+
+      const inputElement = screen.getByLabelText('Valor da Busca')
+      await user.type(inputElement, 'notfound')
+
+      const searchButton = screen.getByRole('button', { name: 'Pesquisar' })
+      await user.click(searchButton)
+
+      // Aguardar o timeout e verificar o dialog
+      await waitFor(() => {
+        expect(screen.getByText('Ocorreu um erro')).toBeInTheDocument()
+      }, { timeout: 2000 })
+    })
+  })
+
+  describe('tratamento de erros de API', () => {
+    it('deve tratar erros de servidor na busca por NFSe', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      const selectElement = screen.getByLabelText('Tipo de Busca')
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número de NFSe'))
+
+      const inputElement = screen.getByLabelText('Valor da Busca')
+      await user.type(inputElement, 'error')
+
+      const searchButton = screen.getByRole('button', { name: 'Pesquisar' })
+      await user.click(searchButton)
+
+      await waitFor(() => {
+        expect(screen.getByText('Ocorreu um erro')).toBeInTheDocument()
+      })
+    })
+
+    it('deve tratar erros de servidor na busca por crédito', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      const selectElement = screen.getByLabelText('Tipo de Busca')
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número do Crédito'))
+
+      const inputElement = screen.getByLabelText('Valor da Busca')
+      await user.type(inputElement, 'error')
+
+      const searchButton = screen.getByRole('button', { name: 'Pesquisar' })
+      await user.click(searchButton)
+
+      await waitFor(() => {
+        expect(screen.getByText('Ocorreu um erro')).toBeInTheDocument()
+      })
+    })
+  })
+
+  describe('validação de formulário', () => {
+    it('deve impedir submissão com campos vazios', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      const searchButton = screen.getByRole('button', { name: 'Pesquisar' })
+      expect(searchButton).toBeDisabled()
+
+      // Tentar submeter sem preencher
+      const form = searchButton.closest('form')!
+      await user.click(form) // Simular tentativa de submit
+
+      // Verificar que continua na tela de busca
+      expect(screen.getByLabelText('Tipo de Busca')).toBeInTheDocument()
+    })
+
+    it('deve mostrar erros de validação ao perder foco', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      // Focar e desfocar o select sem selecionar
+      const selectElement = screen.getByLabelText('Tipo de Busca')
+      await user.click(selectElement)
+      await user.click(document.body)
+
+      await waitFor(() => {
+        expect(screen.getByText('Tipo de busca é obrigatório')).toBeInTheDocument()
+      })
+
+      // Focar e desfocar o input sem digitar
+      const inputElement = screen.getByLabelText('Valor da Busca')
+      await user.click(inputElement)
+      await user.click(document.body)
+
+      await waitFor(() => {
+        expect(screen.getByText('Valor da busca é obrigatório')).toBeInTheDocument()
+      })
+    })
+  })
+
+  describe('funcionalidade de limpar formulário', () => {
+    it('deve limpar todos os campos e erros', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      // Preencher formulário
+      const selectElement = screen.getByLabelText('Tipo de Busca')
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número de NFSe'))
+
+      const inputElement = screen.getByLabelText('Valor da Busca')
+      await user.type(inputElement, '123456')
+
+      // Verificar que o botão Pesquisar está habilitado
+      const searchButton = screen.getByRole('button', { name: 'Pesquisar' })
+      expect(searchButton).toBeEnabled()
+
+      // Limpar formulário
+      const clearButton = screen.getByRole('button', { name: 'Limpar' })
+      await user.click(clearButton)
+
+      // Verificar que campos foram limpos
+      expect(selectElement).toHaveValue('')
+      expect(inputElement).toHaveValue('')
+      expect(searchButton).toBeDisabled()
+    })
+  })
+
+  describe('navegação entre diferentes tipos de busca', () => {
+    it('deve permitir alternar entre tipos de busca', async () => {
+      const user = userEvent.setup()
+      render(<Home />)
+
+      const selectElement = screen.getByLabelText('Tipo de Busca')
+      
+      // Selecionar NFSe
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número de NFSe'))
+      expect(selectElement).toHaveValue('nfse')
+
+      // Selecionar Crédito
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número do Crédito'))
+      expect(selectElement).toHaveValue('credito')
+
+      // Voltar para NFSe
+      await user.click(selectElement)
+      await user.click(screen.getByText('Número de NFSe'))
+      expect(selectElement).toHaveValue('nfse')
+    })
+  })
+})

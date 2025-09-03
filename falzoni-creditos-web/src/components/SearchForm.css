@@ -1,0 +1,119 @@
+/* Container principal com fundo gradiente e centralização */
+.search-container {
+  min-height: 80vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+/* Card principal do formulário */
+.search-card {
+  max-width: var(--width-md);
+  width: var(--width-full);
+  border-radius: var(--border-radius-xl) !important;
+  background: var(--background-light) !important;
+  overflow: hidden !important;
+}
+
+/* Header do card com gradiente */
+.search-header {
+  background: var(--background-primary);
+  text-align: center !important;
+}
+
+/* Título principal */
+.search-title {
+  font-weight: var(--font-weight-bold);
+}
+
+/* Subtítulo */
+.search-subtitle {
+  margin-top: var(--margin-sm) !important;
+}
+
+/* Conteúdo do card */
+.search-content {
+  padding: var(--padding-lg) !important;
+}
+
+/* Container do formulário */
+.search-form-container {
+  margin-top: var(--margin-sm) !important;
+}
+
+/* Controles de formulário */
+.search-form-control {
+  margin-bottom: var(--margin-lg) !important;
+}
+
+/* Container dos botões */
+.search-buttons {
+  display: flex !important;
+  gap: var(--gap-md) !important;
+  margin-top: var(--margin-lg) !important;
+  justify-content: center !important;
+}
+
+/* Botão de pesquisar */
+.search-button {
+  border-radius: 16px !important;
+  padding: 12px 32px !important;
+  text-transform: none !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+  background: linear-gradient(45deg, #2196F3 30%, #21CBF3 90%) !important;
+  transition: all 0.3s ease !important;
+}
+
+.search-button:hover {
+  background: linear-gradient(45deg, #1976D2 30%, #0288D1 90%) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 20px rgba(33, 150, 243, 0.4) !important;
+}
+
+.search-button:disabled {
+  background: #e0e0e0 !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Botão de limpar */
+.clear-button {
+  border-radius: 16px !important;
+  padding: 12px 32px !important;
+  text-transform: none !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+  border-color: #2196F3 !important;
+  color: #2196F3 !important;
+  transition: all 0.3s ease !important;
+}
+
+.clear-button:hover {
+  border-color: #1976D2 !important;
+  background-color: rgba(33, 150, 243, 0.04) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(33, 150, 243, 0.2) !important;
+}
+
+/* Responsividade para telas menores */
+@media (max-width: 600px) {
+  .search-container {
+    padding: 8px;
+  }
+  
+  .search-content {
+    padding: 24px !important;
+  }
+  
+  .search-buttons {
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  
+  .search-button,
+  .clear-button {
+    width: 100%;
+  }
+}

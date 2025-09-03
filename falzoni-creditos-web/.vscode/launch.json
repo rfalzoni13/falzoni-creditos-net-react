@@ -1,0 +1,32 @@
+{
+    // Use o IntelliSense para saber mais sobre os atributos possíveis.
+    // Focalizar para exibir as descrições dos atributos existentes.
+    // Para obter mais informações, acesse: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run Node Command",
+            "request": "launch",
+            "type": "node-terminal",
+            "command": "npm run dev",
+        },
+        {
+            "type": "chrome",
+            "request": "launch",
+            "name": "Iniciar o Chrome em relação a localhost",
+            "url": "http://localhost:3001",
+            "webRoot": "${workspaceFolder}",
+            "cascadeTerminateToConfigurations": ["Run Node Command"]
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Run Next",
+            "configurations": [
+                "Run Node Command",
+                "Iniciar o Chrome em relação a localhost"
+            ],
+            "stopAll": true
+        }
+    ]
+}

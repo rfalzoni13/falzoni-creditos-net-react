@@ -1,0 +1,84 @@
+name: microsoft-azure-servicebus-emulator
+services:
+  sb-emulator:
+    container_name: "servicebus-emulator"
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+    volumes:
+      - "${CONFIG_PATH}:/ServiceBus_Emulator/ConfigFiles/Config.json"
+    ports:
+      - "5672:5672"
+    environment:
+      SQL_SERVER: sqledge  
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      ACCEPT_EULA: ${ACCEPT_EULA}
+    depends_on:
+      - sqledge
+    networks:
+      creditos-network:
+        aliases:
+          - "sb-emulator"
+  sqlserver:    
+    container_name: mssql_server
+    build:
+      context: ./sql-server
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA}
+      SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_PID: Express
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      creditos-network:
+        aliases:
+          - "sqlserver"
+  sqledge:
+        container_name: "sqledge"
+        image: "mcr.microsoft.com/azure-sql-edge:latest"
+        networks:
+          creditos-network:
+            aliases:
+              - "sqledge"
+        environment:
+          ACCEPT_EULA: ${ACCEPT_EULA}
+          MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+  falzoni-net-creditos-nf:
+    container_name: "api"
+    image: "falzoni-net-creditos-nf:1.0.0"
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    build:
+      context: ./FalzoniNetCreditosNf
+    environment:
+      SERVICE_BUS_HOST: sb-emulator
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_DB_HOST: sql-server
+    networks:
+      creditos-network:
+        aliases:
+          - "falzoni-net-creditos-nf"
+    depends_on:
+      - sb-emulator
+  falzoni-creditos-web:
+    image: falzoni-creditos-web:1.0.0
+    container_name: web
+    build:
+      context: ./falzoni-creditos-web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8080/api
+    ports:
+      - "80:80"
+    networks:
+      creditos-network:
+        aliases:
+          - "falzoni-creditos-web"
+    depends_on:
+      - falzoni-net-creditos-nf
+    
+networks:
+  creditos-network:
+
+volumes:
+  sqlserver_data:

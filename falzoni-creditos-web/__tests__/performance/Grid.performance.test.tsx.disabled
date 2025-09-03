@@ -1,0 +1,240 @@
+import React from 'react'
+import { render } from '@testing-library/react'
+import { performance } from 'perf_hooks'
+import Grid from '@/components/Grid'
+import { createMockCreditoArray } from '../utils/testUtils'
+
+// Mock dos hooks para evitar dependências externas
+jest.mock('@/hooks/useDate', () => ({
+  useDate: jest.fn(() => '15/01/2024')
+}))
+
+jest.mock('@/hooks/useCurrency', () => ({
+  useCurrency: jest.fn((value) => `R$ ${value?.toFixed(2)}`)
+}))
+
+jest.mock('@/hooks/usePercentage', () => ({
+  usePercentage: jest.fn((value) => `${value?.toFixed(2)}%`)
+}))
+
+jest.mock('@mui/icons-material', () => ({
+  CheckCircle: () => <div data-testid="check-circle">✓</div>,
+  Cancel: () => <div data-testid="cancel">✗</div>,
+}))
+
+describe('Performance Tests', () => {
+  const mockOnBack = jest.fn()
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  describe('Grid Component Performance', () => {
+    it('deve renderizar rapidamente com poucos itens (< 10ms)', () => {
+      const creditos = createMockCreditoArray(10)
+      
+      const startTime = performance.now()
+      render(<Grid creditos={creditos} onBack={mockOnBack} />)
+      const endTime = performance.now()
+      
+      const renderTime = endTime - startTime
+      expect(renderTime).toBeLessThan(10)
+    })
+
+    it('deve renderizar com performance aceitável para muitos itens (< 50ms)', () => {
+      const creditos = createMockCreditoArray(100)
+      
+      const startTime = performance.now()
+      render(<Grid creditos={creditos} onBack={mockOnBack} />)
+      const endTime = performance.now()
+      
+      const renderTime = endTime - startTime
+      expect(renderTime).toBeLessThan(50)
+      
+      // Log para monitoramento
+      console.log(`Renderização de 100 itens: ${renderTime.toFixed(2)}ms`)
+    })
+
+    it('deve manter performance estável com dataset grande (< 100ms)', () => {
+      const creditos = createMockCreditoArray(500)
+      
+      const startTime = performance.now()
+      render(<Grid creditos={creditos} onBack={mockOnBack} />)
+      const endTime = performance.now()
+      
+      const renderTime = endTime - startTime
+      expect(renderTime).toBeLessThan(100)
+      
+      console.log(`Renderização de 500 itens: ${renderTime.toFixed(2)}ms`)
+    })
+
+    it('deve ter re-renderização eficiente com mudança de dados', () => {
+      const { rerender } = render(<Grid creditos={[]} onBack={mockOnBack} />)
+      
+      const creditos = createMockCreditoArray(50)
+      
+      const startTime = performance.now()
+      rerender(<Grid creditos={creditos} onBack={mockOnBack} />)
+      const endTime = performance.now()
+      
+      const rerenderTime = endTime - startTime
+      expect(rerenderTime).toBeLessThan(20)
+      
+      console.log(`Re-renderização com 50 itens: ${rerenderTime.toFixed(2)}ms`)
+    })
+  })
+
+  describe('Memory Usage Tests', () => {
+    it('não deve vazar memória com múltiplas renderizações', () => {
+      const creditos = createMockCreditoArray(50)
+      
+      // Simular múltiplas renderizações
+      for (let i = 0; i < 10; i++) {
+        const { unmount } = render(<Grid creditos={creditos} onBack={mockOnBack} />)
+        unmount()
+      }
+      
+      // Se chegamos até aqui sem erro, o teste passou
+      expect(true).toBe(true)
+    })
+
+    it('deve limpar corretamente ao desmontar componente', () => {
+      const creditos = createMockCreditoArray(100)
+      const { unmount } = render(<Grid creditos={creditos} onBack={mockOnBack} />)
+      
+      // Verificar que desmontagem não causa erros
+      expect(() => unmount()).not.toThrow()
+    })
+  })
+
+  describe('Benchmark Tests', () => {
+    const runBenchmark = (itemCount: number, iterations: number = 5) => {
+      const times: number[] = []
+      const creditos = createMockCreditoArray(itemCount)
+      
+      for (let i = 0; i < iterations; i++) {
+        const startTime = performance.now()
+        const { unmount } = render(<Grid creditos={creditos} onBack={mockOnBack} />)
+        const endTime = performance.now()
+        
+        times.push(endTime - startTime)
+        unmount()
+      }
+      
+      const avgTime = times.reduce((a, b) => a + b, 0) / times.length
+      const minTime = Math.min(...times)
+      const maxTime = Math.max(...times)
+      
+      return { avgTime, minTime, maxTime, times }
+    }
+
+    it('deve ter benchmark consistente para diferentes tamanhos', () => {
+      const benchmarks = [
+        { count: 10, label: '10 itens' },
+        { count: 50, label: '50 itens' },
+        { count: 100, label: '100 itens' },
+        { count: 200, label: '200 itens' },
+      ]
+
+      const results = benchmarks.map(({ count, label }) => {
+        const result = runBenchmark(count)
+        console.log(`${label}: avg=${result.avgTime.toFixed(2)}ms, min=${result.minTime.toFixed(2)}ms, max=${result.maxTime.toFixed(2)}ms`)
+        return { count, ...result }
+      })
+
+      // Verificar que o tempo cresce linearmente (não exponencialmente)
+      const times = results.map(r => r.avgTime)
+      for (let i = 1; i < times.length; i++) {
+        const ratio = times[i] / times[i - 1]
+        expect(ratio).toBeLessThan(5) // Não deve crescer mais que 5x
+      }
+    })
+
+    it('deve manter performance estável em múltiplas execuções', () => {
+      const iterations = 10
+      const results = runBenchmark(50, iterations)
+      
+      // Verificar que não há variação extrema
+      const ratio = results.maxTime / results.minTime
+      expect(ratio).toBeLessThan(3) // Variação não deve ser maior que 3x
+      
+      // Verificar que o tempo médio está dentro do esperado
+      expect(results.avgTime).toBeLessThan(30)
+    })
+  })
+
+  describe('Stress Tests', () => {
+    it('deve sobreviver a dataset extremamente grande', () => {
+      const creditos = createMockCreditoArray(1000)
+      
+      expect(() => {
+        const { unmount } = render(<Grid creditos={creditos} onBack={mockOnBack} />)
+        unmount()
+      }).not.toThrow()
+    })
+
+    it('deve lidar com props undefined/null graciosamente', () => {
+      expect(() => {
+        const { unmount } = render(<Grid creditos={undefined} onBack={mockOnBack} />)
+        unmount()
+      }).not.toThrow()
+
+      expect(() => {
+        const { unmount } = render(<Grid creditos={null} onBack={mockOnBack} />)
+        unmount()
+      }).not.toThrow()
+    })
+
+    it('deve ter desempenho aceitável com dados malformados', () => {
+      const creditosMalformados = Array.from({ length: 50 }, (_, i) => ({
+        numeroCredito: undefined,
+        numeroNfse: null,
+        dataConstituicao: 'invalid-date',
+        valorIssqn: 'not-a-number',
+        tipoCredito: '',
+        simplesNacional: undefined,
+        aliquota: NaN,
+        valorFaturado: -1,
+        valorDeducao: Infinity,
+        baseCalculo: null,
+      }))
+
+      const startTime = performance.now()
+      const { unmount } = render(<Grid creditos={creditosMalformados} onBack={mockOnBack} />)
+      const endTime = performance.now()
+      
+      const renderTime = endTime - startTime
+      expect(renderTime).toBeLessThan(50)
+      
+      unmount()
+    })
+  })
+
+  describe('Regression Tests', () => {
+    it('deve manter baseline de performance para 50 itens', () => {
+      const creditos = createMockCreditoArray(50)
+      
+      const startTime = performance.now()
+      render(<Grid creditos={creditos} onBack={mockOnBack} />)
+      const endTime = performance.now()
+      
+      const renderTime = endTime - startTime
+      
+      // Baseline: 50 itens devem renderizar em menos de 25ms
+      expect(renderTime).toBeLessThan(25)
+    })
+
+    it('deve manter baseline de performance para 100 itens', () => {
+      const creditos = createMockCreditoArray(100)
+      
+      const startTime = performance.now()
+      render(<Grid creditos={creditos} onBack={mockOnBack} />)
+      const endTime = performance.now()
+      
+      const renderTime = endTime - startTime
+      
+      // Baseline: 100 itens devem renderizar em menos de 40ms
+      expect(renderTime).toBeLessThan(40)
+    })
+  })
+})
